@@ -9,10 +9,10 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <style>
-:root{--bg:#e6eef2;--s:#fff;--s2:#f1f6f8;--ink:#0d2a35;--mut:#58717c;--line:#d1dee4;--ac:#00748f;--aci:#fff;
+:root{--bg:#e6eef2;--s:#fff;--s2:#f1f6f8;--ink:#0d2a35;--mut:#58717c;--line:#d1dee4;--ac:#00748f;--aci:#fff;--blue:#2563eb;
 --sh:0 1px 2px rgba(0,60,80,.07),0 8px 24px rgba(0,60,80,.08);--Alta:#d6234a;--Media:#d99a00;--Baja:#2e9e6b;
 --hero:linear-gradient(135deg,#d6f1ee,#fff0cf);--head:'Bricolage Grotesque','Trebuchet MS',sans-serif;--body:'DM Sans',system-ui,sans-serif}
-:root[data-theme=dark]{--bg:#06141b;--s:#0f232d;--s2:#0a1b23;--ink:#e6f2f6;--mut:#8fa9b5;--line:#1f3844;--ac:#38d6c4;--aci:#06141b;
+:root[data-theme=dark]{--bg:#06141b;--s:#0f232d;--s2:#0a1b23;--ink:#e6f2f6;--mut:#8fa9b5;--line:#1f3844;--ac:#38d6c4;--aci:#06141b;--blue:#60a5fa;
 --sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);--Alta:#ff5c7f;--Media:#f2bd3a;--Baja:#4cc995;--hero:linear-gradient(135deg,#0c3340,#26213f)}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--body);transition:background .4s,color .4s}
@@ -206,7 +206,7 @@ input[type=file]{padding:.45rem .6rem}
 const API_URL='https://script.google.com/macros/s/AKfycbxN3mxyfj-ldkgNQog2669QEgtXWp1ldhFzmEXWbx5jmai7gR-UssyiE2ngB7vZCkaaOw/exec';
 /* ========================= */
 
-const SIS=['Biométrico','BlackList','CallCenter','Correo Electrónico','Cotizador','CRM Harmony','DermaLab','Enlaces de RED','Gestión de Licencias','Impresoras','Ipad','Iphone','Laptop','Páginas WEB','POPL','Red / Infraestructura','SAP','Servidores Cloud MOODLE','Servidores Cloud SAP','ZOOM'];
+const SIS=['Biométrico','BlackList','CallCenter','Correo Electrónico','Cotizador','CRM Harmony','DermaLab','Enlaces','Enlaces de RED','Gestión de Licencias','Impresoras','Ipad','Iphone','Laptop','Páginas WEB','POPL','Red / Infraestructura','SAP','Servidores Cloud MOODLE','Servidores Cloud SAP','ZOOM'];
 const SLA={Alta:4,Media:24,Baja:72},RANK={Alta:0,Media:1,Baja:2};
 const MAXB=3*1024*1024,MAXN=5,OKX=/\.(pdf|docx?|xlsx?|csv|txt|png|jpe?g|gif|webp|zip)$/i;
 const $=s=>document.querySelector(s);
@@ -350,7 +350,7 @@ function bars(m){const e=Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,7),mx=
 function trend(R){const N=14,D=864e5,t0=new Date().setHours(0,0,0,0)-(N-1)*D,c=Array(N).fill(0),k=Array(N).fill(0);
   R.forEach(t=>{const i=Math.floor((t.creado-t0)/D);if(i>=0&&i<N)c[i]++;if(t.cerrado){const j=Math.floor((t.cerrado-t0)/D);if(j>=0&&j<N)k[j]++}});
   const mx=Math.max(1,...c,...k),W=300,H=100,p=a=>a.map((v,i)=>`${i*W/(N-1)},${H-6-v/mx*(H-16)}`).join(' ');
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img"><polyline points="${p(c)}" fill="none" stroke="var(--ac)" stroke-width="3" stroke-linejoin="round"/><polyline points="${p(k)}" fill="none" stroke="var(--Baja)" stroke-width="3" stroke-dasharray="5 4" stroke-linejoin="round"/></svg><div class="leg" style="grid-auto-flow:column;justify-content:start;gap:1rem"><span><i style="background:var(--ac)"></i>Creados</span><span><i style="background:var(--Baja)"></i>Cerrados</span></div>`}
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img"><polyline points="${p(c)}" fill="none" stroke="var(--ac)" stroke-width="3" stroke-linejoin="round"/><polyline points="${p(k)}" fill="none" stroke="var(--blue)" stroke-width="3" stroke-dasharray="5 4" stroke-linejoin="round"/></svg><div class="leg" style="grid-auto-flow:column;justify-content:start;gap:1rem"><span><i style="background:var(--ac)"></i>Creados</span><span><i style="background:var(--blue)"></i>Cerrados</span></div>`}
 const count=(R,f)=>R.reduce((m,t)=>{const k=f(t);m[k]=(m[k]||0)+1;return m},{});
 const slaH=h=>h<24?h+' h':h+' h ('+h/24+(h/24===1?' día':' días')+')';
 const slaInner=()=>`<h4>Tiempos de atención · referencia</h4><ul>${['Alta','Media','Baja'].map(s=>`<li><i style="background:${COL[s]}"></i><b>${s}</b><span>${slaH(SLA[s])}</span></li>`).join('')}</ul><p>Tiempo máximo de resolución. Si un incidente abierto lo supera, se marca como «Fuera de SLA».</p>`;
