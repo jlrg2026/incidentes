@@ -352,9 +352,6 @@ function trend(R){const N=14,D=864e5,t0=new Date().setHours(0,0,0,0)-(N-1)*D,c=A
   const mx=Math.max(1,...c,...k),W=300,H=100,p=a=>a.map((v,i)=>`${i*W/(N-1)},${H-6-v/mx*(H-16)}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img"><polyline points="${p(c)}" fill="none" stroke="var(--ac)" stroke-width="3" stroke-linejoin="round"/><polyline points="${p(k)}" fill="none" stroke="var(--blue)" stroke-width="3" stroke-dasharray="5 4" stroke-linejoin="round"/></svg><div class="leg" style="grid-auto-flow:column;justify-content:start;gap:1rem"><span><i style="background:var(--ac)"></i>Creados</span><span><i style="background:var(--blue)"></i>Cerrados</span></div>`}
 const count=(R,f)=>R.reduce((m,t)=>{const k=f(t);m[k]=(m[k]||0)+1;return m},{});
-const slaH=h=>h<24?h+' h':h+' h ('+h/24+(h/24===1?' día':' días')+')';
-const slaInner=()=>`<h4>Tiempos de atención · referencia</h4><ul>${['Alta','Media','Baja'].map(s=>`<li><i style="background:${COL[s]}"></i><b>${s}</b><span>${slaH(SLA[s])}</span></li>`).join('')}</ul><p>Tiempo máximo de resolución. Si un incidente abierto lo supera, se marca como «Fuera de SLA».</p>`;
-$('#slaU').innerHTML=slaInner();
 
 /* ---------- Render ---------- */
 function card(t){
@@ -461,12 +458,19 @@ $('#ua').onclick=()=>{const n=$('#un').value.trim(),e=$('#ue').value.trim(),p=$(
   run($('#ua'),async()=>{await api('uadd',{nombre:n,email:e,pass:p,rol:r});['un','ue','up'].forEach(i=>$('#'+i).value='');await refresh();toast('Usuario dado de alta: '+n)})};
 
 /* ---------- Reportes PDF ---------- */
-const PC={ac:[0,116,143],ink:[13,42,53],mut:[88,113,124],line:[209,222,228],bg:[241,246,248],Alta:[214,35,74],Media:[217,154,0],Baja:[46,158,107]};
+const PC={
+  ac:[0,116,143],acD:[0,86,106],acL:[230,245,248],
+  ink:[13,42,53],mut:[88,113,124],line:[209,222,228],
+  bg:[241,246,248],bg2:[248,251,252],white:[255,255,255],
+  Alta:[214,35,74],Media:[217,154,0],Baja:[46,158,107],
+  blue:[37,99,235],purple:[124,58,237],gray:[148,163,184]
+};
 const pt=s=>String(s??'').replace(/[^\x09\x0A\x20-\x7E\u00A0-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026\u20AC]/g,'').replace(/[ \t]+/g,' ').trim();
 const fmtF=t=>t?new Date(t).toLocaleString('es-MX',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'—';
 const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fit=(doc,s,w)=>{s=pt(s);if(doc.getTextWidth(s)<=w)return s;while(s.length>1&&doc.getTextWidth(s+'…')>w)s=s.slice(0,-1);return s+'…'};
 const slaTxt=t=>t.cerrado?(fuera(t)?'Fuera de SLA':'Cumplido'):(vencido(t)?'Vencido':'En tiempo');
+const slaInner=()=>`<h4>Tiempos de atención · referencia</h4><ul>${['Alta','Media','Baja'].map(s=>`<li><i style="background:${COL[s]}"></i><b>${s}</b><span>${s<24?SLA[s]+' h':SLA[s]+' h ('+SLA[s]/24+(SLA[s]/24===1?' día':' días')+')'}</span></li>`).join('')}</ul><p>Tiempo máximo de resolución. Si un incidente abierto lo supera, se marca como «Fuera de SLA».</p>`;
 
 function pdfNew(orient,title,sub){
   const J=window.jspdf&&window.jspdf.jsPDF;
@@ -474,23 +478,46 @@ function pdfNew(orient,title,sub){
   const doc=new J({orientation:orient,unit:'pt',format:'a4'});
   if(typeof doc.autoTable!=='function')throw new Error('No se pudo cargar el generador de tablas PDF. Recarga la página.');
   const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
-  doc.setFillColor(...PC.ac);doc.rect(0,0,W,78,'F');
-  doc.setFillColor(255,255,255);doc.roundedRect(36,26,34,24,4,4,'F');
-  doc.setFillColor(...PC.ac);doc.circle(36,34,5,'F');doc.circle(70,34,5,'F');
-  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(19);doc.text(pt(title),84,40);
-  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(pt(sub),84,58);
-  doc.setFontSize(8.5);doc.text('Generado: '+fmtF(Date.now()),W-36,36,{align:'right'});
+  /* banda superior + cabecera */
+  doc.setFillColor(...PC.acD);doc.rect(0,0,W,5,'F');
+  doc.setFillColor(...PC.ac);doc.rect(0,5,W,80,'F');
+  /* logo */
+  doc.setFillColor(255,255,255);doc.roundedRect(36,26,42,28,6,6,'F');
+  doc.setFillColor(...PC.ac);doc.circle(44,36,5,'F');doc.circle(68,36,5,'F');
+  doc.setFillColor(...PC.ac);doc.rect(44,46,24,2.5,'F');
+  /* título */
+  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(pt(title),88,42);
+  doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(215,240,245);doc.text(pt(sub),88,60);
+  /* info generación */
+  doc.setFontSize(8);doc.setTextColor(215,240,245);
+  doc.text('Generado: '+fmtF(Date.now()),W-36,36,{align:'right'});
   doc.text(pt('Por: '+P.nombre+' ('+(isA()?'Administrador':'Usuario')+')'),W-36,50,{align:'right'});
-  return{doc,W,H,y:100}}
+  doc.text(pt('Incidentes DERMAVAN · Confidencial'),W-36,64,{align:'right'});
+  doc._reportTitle=pt(title);
+  return{doc,W,H,y:104};
+}
 function pdfFinish(doc,name){
   const n=doc.internal.getNumberOfPages(),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
   for(let i=1;i<=n;i++){doc.setPage(i);
-    if(i>1){doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...PC.ac);doc.text('Incidentes DERMAVAN',36,26);doc.setDrawColor(...PC.line);doc.setLineWidth(.6);doc.line(36,34,W-36,34)}
+    if(i>1){
+      doc.setFillColor(...PC.ac);doc.rect(0,0,W,30,'F');
+      doc.setFillColor(255,255,255);doc.roundedRect(36,10,20,14,3,3,'F');
+      doc.setFillColor(...PC.ac);doc.circle(41,17,3,'F');doc.circle(53,17,3,'F');
+      doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(255,255,255);
+      doc.text(pt(doc._reportTitle||'Incidentes DERMAVAN'),64,20);
+      doc.setFont('helvetica','normal');doc.setFontSize(8);
+      doc.text('Generado '+fmtF(Date.now()),W-36,20,{align:'right'});
+    }
     doc.setDrawColor(...PC.line);doc.setLineWidth(.6);doc.line(36,H-32,W-36,H-32);
-    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...PC.mut);
-    doc.text('Incidentes DERMAVAN · Información confidencial',36,H-18);doc.text('Página '+i+' de '+n,W-36,H-18,{align:'right'})}
+    doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...PC.mut);
+    doc.text('Incidentes DERMAVAN · Documento generado automáticamente · Información confidencial',36,H-18);
+    doc.text('Página '+i+' de '+n,W-36,H-18,{align:'right'});
+  }
   doc.save(name)}
 function secT(doc,x,y,t){doc.setFillColor(...PC.ac);doc.rect(x,y-9,3,12,'F');doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(...PC.ink);doc.text(t,x+9,y)}
+function subT(doc,x,y,t){doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...PC.mut);doc.text(t,x,y)}
+
+/* --- bloque de filtros --- */
 function filtros(){
   const v=id=>$('#'+id).value,dd=s=>s?s.split('-').reverse().join('/'):'Sin límite',as=v('fas');
   return[['Desde',dd(v('d1'))],['Hasta',dd(v('d2'))],['Sistema',v('fsis')||'Todos'],['Severidad',v('fsev')||'Todas'],['Estado',v('fst')||'Todos'],
@@ -503,14 +530,18 @@ function filterGrid(doc,W,y){
     doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...PC.mut);doc.text(l.toUpperCase(),x,yy);
     doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(...PC.ink);doc.text(fit(doc,val,cw-14),x,yy+12)});
   return y+h+18}
+
+/* --- KPIs --- */
 function kpiRow(doc,W,y,items,cols){
-  const g=8,cw=(W-72-g*(cols-1))/cols,h=50;
+  const g=8,cw=(W-72-g*(cols-1))/cols,h=52;
   items.forEach(([l,v,w],i)=>{const x=36+(i%cols)*(cw+g),yy=y+Math.floor(i/cols)*(h+g);
     doc.setFillColor(...PC.bg);doc.setDrawColor(...PC.line);doc.setLineWidth(.6);doc.roundedRect(x,yy,cw,h,6,6,'FD');
     doc.setFillColor(...(w?PC.Alta:PC.ac));doc.rect(x,yy+9,3,h-18,'F');
-    doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(...(w?PC.Alta:PC.ink));doc.text(pt(String(v)),x+12,yy+28);
-    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...PC.mut);doc.text(fit(doc,l,cw-16),x+12,yy+42)});
+    doc.setFont('helvetica','bold');doc.setFontSize(17);doc.setTextColor(...(w?PC.Alta:PC.ink));doc.text(pt(String(v)),x+12,yy+30);
+    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...PC.mut);doc.text(fit(doc,l,cw-16),x+12,yy+44)});
   return y+Math.ceil(items.length/cols)*(h+g)+10}
+
+/* --- barras horizontales --- */
 function hbars(doc,x,y,w,items,color){
   if(!items.length){doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...PC.mut);doc.text('Sin datos',x,y+8);return y+18}
   const mx=Math.max(1,...items.map(i=>i[1])),lw=w*.4,bw=w-lw-28;
@@ -520,51 +551,214 @@ function hbars(doc,x,y,w,items,color){
     if(v>0){doc.setFillColor(...(c||color));doc.roundedRect(x+lw,yy,Math.max(10,bw*v/mx),10,5,5,'F')}
     doc.setFont('helvetica','bold');doc.setTextColor(...PC.ink);doc.text(String(v),x+lw+bw+6,yy+8)});
   return y+items.length*18}
-const top7=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,7);
 
-/* PDF 1: listado de incidentes con los filtros activos (usuario y administrador) */
+/* --- barra apilada (para status) --- */
+function statusBar(doc,x,y,w,pr,cl,total){
+  const p=total?pr/total:0,c=total?cl/total:0,bh=18;
+  doc.setFillColor(...PC.bg);doc.roundedRect(x,y,w,bh,4,4,'F');
+  if(total){
+    if(p>0){doc.setFillColor(...PC.ac);doc.roundedRect(x,y,Math.max(2,w*p),bh,4,4,'F')}
+    if(c>0){doc.setFillColor(...PC.Baja);doc.roundedRect(x+w*p,y,Math.max(2,w*c),bh,4,4,'F')}
+  }
+  doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...PC.ink);
+  if(p>.15)doc.text('En proceso '+pr,x+8,y+bh/2+3);
+  if(c>.15)doc.text('Cerrados '+cl,x+w*p+8,y+bh/2+3);
+  return y+bh+8}
+
+const top7=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,7);
+const topN=(m,n)=>Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,n);
+
+/* ============================================================
+   PDF 1: Listado de incidentes con TODOS los campos
+   ============================================================ */
 function pdfIncidentes(){
   const R=rows().sort((a,b)=>b.creado-a.creado);
   if(!R.length){toast('No hay incidentes con los filtros actuales');return}
   const pg=pdfNew('landscape',isA()?'Reporte de incidentes':'Mis incidentes','Listado según los filtros aplicados · '+R.length+(R.length===1?' registro':' registros'));
-  const doc=pg.doc,W=pg.W;let y=filterGrid(doc,W,pg.y);
-  const cl=R.filter(t=>t.status==='Cerrado').length,fs=R.filter(t=>vencido(t)||fuera(t)).length,sv=s=>R.filter(t=>t.severity===s).length;
-  y=kpiRow(doc,W,y,[['Total',R.length],['En proceso',R.length-cl],['Cerrados',cl],['Fuera de SLA',fs,fs>0],['Severidad Alta',sv('Alta')],['Severidad Media',sv('Media')],['Severidad Baja',sv('Baja')]],7);
-  secT(doc,36,y+4,'Detalle de incidentes');
-  doc.autoTable({startY:y+14,margin:{left:36,right:36,top:48,bottom:44},theme:'grid',rowPageBreak:'avoid',
-    head:[['Folio','Creado','Sistema','Severidad','Estado','Reportó','Atiende','SLA','Tiempo','Descripción']],
-    body:R.map(t=>[t.folio,fmtF(t.creado),t.system,t.severity,t.status,t.creadoPorNombre||'Sin registro',t.asignadoNombre||'Sin asignar',slaTxt(t),dur(t.cerrado?t.cerrado-t.creado:Date.now()-t.creado),t.description+((t.adjuntos||[]).length?'\n[Adjuntos: '+t.adjuntos.length+']':'')].map(pt)),
-    styles:{font:'helvetica',fontSize:7.5,cellPadding:3.5,textColor:PC.ink,lineColor:PC.line,lineWidth:.4,valign:'top',overflow:'linebreak'},
-    headStyles:{fillColor:PC.ac,textColor:255,fontStyle:'bold',halign:'left'},
+  const doc=pg.doc,W=pg.W,H=pg.H;let y=filterGrid(doc,W,pg.y);
+
+  /* KPIs extendidos */
+  const cl=R.filter(t=>t.status==='Cerrado'),pr=R.filter(t=>t.status!=='Cerrado');
+  const fs=R.filter(t=>vencido(t)||fuera(t)),sa=R.filter(t=>t.status!=='Cerrado'&&!t.asignadoA);
+  const sv=s=>R.filter(t=>t.severity===s).length;
+  const mt=cl.length?dur(cl.reduce((a,t)=>a+t.cerrado-t.creado,0)/cl.length):'—';
+  const cum=cl.length?Math.round(cl.filter(t=>!fuera(t)).length/cl.length*100)+'%':'—';
+  const conAdj=R.filter(t=>(t.adjuntos||[]).length>0).length;
+
+  y=kpiRow(doc,W,y,[
+    ['Total',R.length],
+    ['En proceso',pr.length],
+    ['Cerrados',cl.length],
+    ['Sin asignar',sa.length,sa.length>0],
+    ['Fuera de SLA',fs.length,fs.length>0],
+    ['Cumplimiento SLA',cum],
+    ['Resolución media',mt],
+    ['Con adjuntos',conAdj]
+  ],4);
+  y=kpiRow(doc,W,y,[
+    ['Severidad Alta',sv('Alta')],
+    ['Severidad Media',sv('Media')],
+    ['Severidad Baja',sv('Baja')],
+    ['Tiempo total bitácora',R.reduce((a,t)=>a+((t.bit||[]).length),0)]
+  ],4);
+
+  /* Análisis visual */
+  const ensure=h=>{if(y+h>H-50){doc.addPage();y=60}};
+  ensure(150);
+  secT(doc,36,y,'Análisis y distribución');y+=14;
+  const cw=(W-72-24)/3;
+  /* columna 1: severidad */
+  subT(doc,36,y,'Por severidad');
+  y=hbars(doc,36,y+10,cw,['Alta','Media','Baja'].map(s=>[s,sv(s),PC[s]]),PC.ac)+6;
+  /* columna 2: estado */
+  subT(doc,36+cw+12,y-42,'Por estado');
+  y-42;
+  /* re-render de columna 2 (barra apilada) */
+  doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...PC.mut);doc.text('Por estado',36+cw+12,y+4);
+  statusBar(doc,36+cw+12,y+14,cw,pr.length,cl.length,R.length);
+  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...PC.mut);
+  doc.text('En proceso '+pr.length+' · Cerrados '+cl.length,36+cw+12,y+50);
+  /* columna 3: top sistemas */
+  doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...PC.mut);doc.text('Top sistemas',36+2*(cw+12),y-6);
+  hbars(doc,36+2*(cw+12),y+4,cw,topN(count(R,t=>t.system),5),PC.ac);
+  y+=90;
+
+  /* Tabla detallada con TODOS los campos */
+  ensure(80);
+  secT(doc,36,y,'Detalle de incidentes · todos los campos');y+=14;
+  doc.autoTable({
+    startY:y+4,margin:{left:36,right:36,top:44,bottom:44},theme:'grid',rowPageBreak:'avoid',
+    head:[[
+      'Folio','Creado','Sistema','Sev.','Estado','Reportó','Atiende','SLA',
+      'Cerrado','Tiempo','Cumpl. SLA','Adj./Bit.','Descripción'
+    ]],
+    body:R.map(t=>{
+      const sl=SLA[t.severity]+'h';
+      const tm=t.cerrado?t.cerrado-t.creado:Date.now()-t.creado;
+      const adj=(t.adjuntos||[]).length,bit=(t.bit||[]).length;
+      return[
+        t.folio,
+        fmtF(t.creado),
+        t.system,
+        t.severity,
+        t.status,
+        t.creadoPorNombre||'Sin registro',
+        t.asignadoNombre||'Sin asignar',
+        sl,
+        t.cerrado?fmtF(t.cerrado):'—',
+        dur(tm),
+        slaTxt(t),
+        adj+' / '+bit,
+        t.description
+      ].map(pt)
+    }),
+    styles:{font:'helvetica',fontSize:7,cellPadding:3,textColor:PC.ink,lineColor:PC.line,lineWidth:.35,valign:'top',overflow:'linebreak'},
+    headStyles:{fillColor:PC.ac,textColor:255,fontStyle:'bold',halign:'left',fontSize:7.5,cellPadding:3.5},
     alternateRowStyles:{fillColor:[247,250,251]},
-    columnStyles:{0:{cellWidth:52,fontStyle:'bold'},1:{cellWidth:70},2:{cellWidth:70},3:{cellWidth:46},4:{cellWidth:46},5:{cellWidth:72},6:{cellWidth:72},7:{cellWidth:54},8:{cellWidth:44}},
-    didParseCell:d=>{if(d.section!=='body')return;const v=d.cell.raw;
+    columnStyles:{
+      0:{cellWidth:42,fontStyle:'bold'},
+      1:{cellWidth:58},
+      2:{cellWidth:54},
+      3:{cellWidth:36},
+      4:{cellWidth:38},
+      5:{cellWidth:56},
+      6:{cellWidth:56},
+      7:{cellWidth:26,halign:'center'},
+      8:{cellWidth:58},
+      9:{cellWidth:32,halign:'center'},
+      10:{cellWidth:44},
+      11:{cellWidth:36,halign:'center'}
+    },
+    didParseCell:d=>{
+      if(d.section!=='body')return;
+      const v=d.cell.raw;
       if(d.column.index===3&&PC[v]){d.cell.styles.textColor=PC[v];d.cell.styles.fontStyle='bold'}
       if(d.column.index===4)d.cell.styles.textColor=v==='Cerrado'?PC.Baja:PC.ac;
-      if(d.column.index===7){if(v==='Fuera de SLA'||v==='Vencido'){d.cell.styles.textColor=PC.Alta;d.cell.styles.fontStyle='bold'}else if(v==='Cumplido')d.cell.styles.textColor=PC.Baja}}});
+      if(d.column.index===10){
+        if(v==='Fuera de SLA'||v==='Vencido'){d.cell.styles.textColor=PC.Alta;d.cell.styles.fontStyle='bold'}
+        else if(v==='Cumplido'||v==='En tiempo'){d.cell.styles.textColor=PC.Baja}
+      }
+    }
+  });
   pdfFinish(doc,'incidentes_dermavan_'+hoy()+'.pdf');toast('PDF generado')}
 
-/* PDF 2: reporte del Centro de Control (solo administrador) */
+/* ============================================================
+   PDF 2: Reporte del Centro de Control
+   ============================================================ */
 function pdfControl(){
   if(!isA())return;
-  const R=rows(),pg=pdfNew('portrait','Reporte del Centro de Control','Indicadores operativos · '+R.length+(R.length===1?' incidente':' incidentes')+' en el periodo filtrado');
+  const R=rows();
+  const pg=pdfNew('portrait','Reporte del Centro de Control','Indicadores operativos · '+R.length+(R.length===1?' incidente':' incidentes')+' en el periodo filtrado');
   const doc=pg.doc,W=pg.W,H=pg.H;let y=filterGrid(doc,W,pg.y);
   const ensure=h=>{if(y+h>H-48){doc.addPage();y=60}};
-  const cl=R.filter(t=>t.status==='Cerrado'),pr=R.filter(t=>t.status!=='Cerrado'),ven=data.filter(vencido).length,sa=data.filter(t=>t.status!=='Cerrado'&&!t.asignadoA).length;
-  const mt=cl.length?dur(cl.reduce((a,t)=>a+t.cerrado-t.creado,0)/cl.length):'—',cum=cl.length?Math.round(cl.filter(t=>!fuera(t)).length/cl.length*100)+'%':'—';
-  y=kpiRow(doc,W,y,[['Total',R.length],['En proceso',pr.length],['Cerrados',cl.length],['Sin asignar',sa,sa>0],['Fuera de SLA',ven,ven>0],['Cumplimiento SLA',cum],['Resolución media',mt]],4);
+
+  const cl=R.filter(t=>t.status==='Cerrado'),pr=R.filter(t=>t.status!=='Cerrado');
+  const ven=data.filter(vencido).length,sa=data.filter(t=>t.status!=='Cerrado'&&!t.asignadoA).length;
+  const mt=cl.length?dur(cl.reduce((a,t)=>a+t.cerrado-t.creado,0)/cl.length):'—';
+  const cum=cl.length?Math.round(cl.filter(t=>!fuera(t)).length/cl.length*100)+'%':'—';
+  const sv=s=>R.filter(t=>t.severity===s).length;
+
+  y=kpiRow(doc,W,y,[
+    ['Total',R.length],['En proceso',pr.length],['Cerrados',cl.length],['Sin asignar',sa,sa>0],
+    ['Fuera de SLA',ven,ven>0],['Cumplimiento SLA',cum],['Resolución media',mt],['Con adjuntos',R.filter(t=>(t.adjuntos||[]).length).length]
+  ],4);
+  y=kpiRow(doc,W,y,[
+    ['Severidad Alta',sv('Alta')],['Severidad Media',sv('Media')],['Severidad Baja',sv('Baja')],['Entradas bitácora',R.reduce((a,t)=>a+((t.bit||[]).length),0)]
+  ],4);
   doc.setFont('helvetica','italic');doc.setFontSize(7.5);doc.setTextColor(...PC.mut);
   doc.text('«Sin asignar» y «Fuera de SLA» consideran todos los incidentes abiertos, sin importar los filtros.',36,y);y+=22;
 
-  ensure(90);secT(doc,36,y,'Distribución por severidad');y+=14;
-  y=hbars(doc,36,y,W-72,['Alta','Media','Baja'].map(s=>{const n=R.filter(t=>t.severity===s).length;return[s+' ('+(R.length?Math.round(n/R.length*100):0)+'%)',n,PC[s]]}),PC.ac)+20;
+  /* Resumen ejecutivo */
+  ensure(90);
+  secT(doc,36,y,'Resumen ejecutivo');y+=12;
+  doc.setFillColor(...PC.bg);doc.setDrawColor(...PC.line);doc.setLineWidth(.6);doc.roundedRect(36,y,W-72,52,6,6,'FD');
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...PC.ink);
+  const sevTop=topN(count(R,t=>t.severity),1)[0],sisTop=topN(count(R,t=>t.system),1)[0];
+  const l1='En el periodo seleccionado se registraron '+R.length+' incidente'+(R.length===1?'':'s')+': '+cl.length+' cerrado'+(cl.length===1?'':'s')+' y '+pr.length+' en proceso.';
+  const l2='Severidad predominante: '+(sevTop?sevTop[0]+' ('+sevTop[1]+')':'—')+'. Sistema con más reportes: '+(sisTop?sisTop[0]+' ('+sisTop[1]+')':'—')+'.';
+  const l3='Cumplimiento de SLA global: '+cum+'. Tiempo medio de resolución: '+mt+'. Incidentes sin asignar: '+sa+'.';
+  doc.text(fit(doc,l1,W-88),48,y+18);
+  doc.text(fit(doc,l2,W-88),48,y+32);
+  doc.text(fit(doc,l3,W-88),48,y+46);
+  y+=64;
 
-  const cw=(W-72-24)/2,A=top7(count(R,t=>t.system)),B=top7(count(pr,t=>t.asignadoNombre||'Sin asignar'));
-  ensure(30+Math.max(A.length,B.length,1)*18);
+  /* Distribuciones */
+  ensure(150);
+  secT(doc,36,y,'Distribución por severidad');y+=14;
+  y=hbars(doc,36,y,W-72,['Alta','Media','Baja'].map(s=>{const n=sv(s);return[s+' ('+(R.length?Math.round(n/R.length*100):0)+'%)',n,PC[s]]}),PC.ac)+14;
+
+  const cw=(W-72-24)/2;
+  ensure(30+Math.max(top7(count(R,t=>t.system)).length,top7(count(pr,t=>t.asignadoNombre||'Sin asignar')).length,1)*18+40);
   secT(doc,36,y,'Incidentes por sistema');secT(doc,36+cw+24,y,'Carga de atención (abiertos)');
-  const ya=hbars(doc,36,y+14,cw,A,PC.ac),yb=hbars(doc,36+cw+24,y+14,cw,B,PC.ac);y=Math.max(ya,yb)+20;
+  const ya=hbars(doc,36,y+14,cw,top7(count(R,t=>t.system)),PC.ac);
+  const yb=hbars(doc,36+cw+24,y+14,cw,top7(count(pr,t=>t.asignadoNombre||'Sin asignar')),PC.ac);
+  y=Math.max(ya,yb)+18;
 
-  ensure(150);secT(doc,36,y,'Actividad de los últimos 14 días');y+=16;
+  /* Cumplimiento SLA por severidad */
+  ensure(110);
+  secT(doc,36,y,'Cumplimiento de SLA por severidad');y+=10;
+  const slaRows=['Alta','Media','Baja'].map(s=>{
+    const all=R.filter(t=>t.severity===s);
+    const closed=all.filter(t=>t.cerrado);
+    const ok=closed.filter(t=>!fuera(t)).length;
+    return[s,String(all.length),String(closed.length),String(ok),closed.length?Math.round(ok/closed.length*100)+'%':'—',SLA[s]+' h'];
+  });
+  doc.autoTable({
+    startY:y,margin:{left:36,right:36,top:44,bottom:44},theme:'grid',
+    head:[['Severidad','Total','Cerrados','Dentro SLA','% Cumplimiento','Objetivo SLA']],
+    body:slaRows,
+    styles:{font:'helvetica',fontSize:9,cellPadding:5,textColor:PC.ink,lineColor:PC.line,lineWidth:.4,valign:'middle'},
+    headStyles:{fillColor:PC.ac,textColor:255,fontStyle:'bold'},
+    alternateRowStyles:{fillColor:[247,250,251]},
+    columnStyles:{0:{fontStyle:'bold'},5:{halign:'center'}},
+    didParseCell:d=>{if(d.section!=='body')return;const v=d.cell.raw;
+      if(d.column.index===0&&PC[v]){d.cell.styles.textColor=PC[v];d.cell.styles.fontStyle='bold'}}
+  });
+  y=doc.lastAutoTable.finalY+20;
+
+  /* Tendencia */
+  ensure(150);
+  secT(doc,36,y,'Actividad de los últimos 14 días');y+=16;
   const N=14,D=864e5,t0=new Date().setHours(0,0,0,0)-(N-1)*D,c=Array(N).fill(0),k=Array(N).fill(0);
   R.forEach(t=>{const i=Math.floor((t.creado-t0)/D);if(i>=0&&i<N)c[i]++;if(t.cerrado){const j=Math.floor((t.cerrado-t0)/D);if(j>=0&&j<N)k[j]++}});
   const mx=Math.max(1,...c,...k),gw=(W-72)/N,bw=gw*.32,base=y+74,chH=62;
@@ -577,43 +771,62 @@ function pdfControl(){
   doc.setFillColor(...PC.ac);doc.rect(36,y-7,8,8,'F');doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...PC.ink);doc.text('Creados',48,y);
   doc.setFillColor(...PC.Baja);doc.rect(100,y-7,8,8,'F');doc.text('Cerrados',112,y);y+=26;
 
-  ensure(80);secT(doc,36,y,'Cola de atención · abiertos más urgentes');y+=10;
+  /* Cola */
+  ensure(80);
+  secT(doc,36,y,'Cola de atención · abiertos más urgentes');y+=10;
   const Q=data.filter(t=>t.status!=='Cerrado').sort((a,b)=>vencido(b)-vencido(a)||RANK[a.severity]-RANK[b.severity]||a.creado-b.creado).slice(0,8);
   if(!Q.length){doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...PC.mut);doc.text('Todo al día.',36,y+14)}
-  else doc.autoTable({startY:y,margin:{left:36,right:36,top:48,bottom:44},theme:'grid',rowPageBreak:'avoid',
-    head:[['Folio','Severidad','Sistema','Reportó','Tiempo de SLA','Atiende']],
-    body:Q.map(t=>{const left=SLA[t.severity]*36e5-(Date.now()-t.creado);return[t.folio,t.severity,t.system,t.creadoPorNombre||'Sin registro',left<0?'Vencido hace '+dur(-left):'Quedan '+dur(left),t.asignadoNombre||'Sin asignar'].map(pt)}),
+  else doc.autoTable({
+    startY:y,margin:{left:36,right:36,top:44,bottom:44},theme:'grid',rowPageBreak:'avoid',
+    head:[['Folio','Sev.','Sistema','Reportó','Tiempo de SLA','Atiende','Adj./Bit.']],
+    body:Q.map(t=>{const left=SLA[t.severity]*36e5-(Date.now()-t.creado);return[t.folio,t.severity,t.system,t.creadoPorNombre||'Sin registro',left<0?'Vencido hace '+dur(-left):'Quedan '+dur(left),t.asignadoNombre||'Sin asignar',(t.adjuntos||[]).length+' / '+(t.bit||[]).length].map(pt)}),
     styles:{font:'helvetica',fontSize:8,cellPadding:4,textColor:PC.ink,lineColor:PC.line,lineWidth:.4,valign:'middle'},
-    headStyles:{fillColor:PC.ac,textColor:255,fontStyle:'bold'},alternateRowStyles:{fillColor:[247,250,251]},
-    columnStyles:{0:{fontStyle:'bold',cellWidth:56},1:{cellWidth:52}},
+    headStyles:{fillColor:PC.ac,textColor:255,fontStyle:'bold'},
+    alternateRowStyles:{fillColor:[247,250,251]},
+    columnStyles:{0:{fontStyle:'bold',cellWidth:56},1:{cellWidth:44},6:{cellWidth:52,halign:'center'}},
     didParseCell:d=>{if(d.section!=='body')return;const v=d.cell.raw;
       if(d.column.index===1&&PC[v]){d.cell.styles.textColor=PC[v];d.cell.styles.fontStyle='bold'}
-      if(d.column.index===4&&/^Vencido/.test(v)){d.cell.styles.textColor=PC.Alta;d.cell.styles.fontStyle='bold'}}});
+      if(d.column.index===4&&/^Vencido/.test(v)){d.cell.styles.textColor=PC.Alta;d.cell.styles.fontStyle='bold'}}
+  });
   pdfFinish(doc,'reporte_centro_control_'+hoy()+'.pdf');toast('PDF generado')}
 $('#pdf').onclick=()=>run($('#pdf'),async()=>{pdfIncidentes()});
 $('#pdfC').onclick=()=>run($('#pdfC'),async()=>{pdfControl()});
 
-/* PDF 3: reporte de usuarios (solo administrador) */
+/* ============================================================
+   PDF 3: Reporte de usuarios
+   ============================================================ */
 function pdfUsuarios(){
   if(!isA())return;
   if(!users.length){toast('No hay usuarios para reportar');return}
   const act=users.filter(u=>u.activo).length,adm=users.filter(u=>u.activo&&u.rol==='admin').length;
   const pg=pdfNew('landscape','Reporte de usuarios','Accesos y actividad · '+users.length+(users.length===1?' usuario':' usuarios')+' registrados');
-  const doc=pg.doc,W=pg.W;let y=pg.y;
-  y=kpiRow(doc,W,y,[['Usuarios registrados',users.length],['Activos',act],['Dados de baja',users.length-act,users.length-act>0],['Administradores activos',adm]],4);
+  const doc=pg.doc,W=pg.W,H=pg.H;let y=pg.y;
+  y=kpiRow(doc,W,y,[
+    ['Usuarios registrados',users.length],['Activos',act],['Dados de baja',users.length-act,users.length-act>0],['Administradores activos',adm]
+  ],4);
   const open=t=>t.status!=='Cerrado',L=[...users].sort((a,b)=>(b.activo-a.activo)||a.nombre.localeCompare(b.nombre));
-  secT(doc,36,y+4,'Detalle de usuarios');
-  doc.autoTable({startY:y+14,margin:{left:36,right:36,top:48,bottom:44},theme:'grid',rowPageBreak:'avoid',
-    head:[['Usuario','Correo','Rol','Estado','Alta','Incidentes reportados','Reportados abiertos','Atendiendo (abiertos)']],
-    body:L.map(u=>[u.nombre,u.email,u.rol==='admin'?'Administrador':'Usuario',u.activo?'Activo':'Baja',u.creado?new Date(u.creado).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric'}):'—',
-      String(data.filter(t=>t.creadoPor===u.uid).length),String(data.filter(t=>t.creadoPor===u.uid&&open(t)).length),u.rol==='admin'?String(data.filter(t=>t.asignadoA===u.uid&&open(t)).length):'—'].map(pt)),
-    styles:{font:'helvetica',fontSize:8.5,cellPadding:5,textColor:PC.ink,lineColor:PC.line,lineWidth:.4,valign:'middle',overflow:'linebreak'},
-    headStyles:{fillColor:PC.ac,textColor:255,fontStyle:'bold'},alternateRowStyles:{fillColor:[247,250,251]},
-    columnStyles:{0:{fontStyle:'bold'},2:{cellWidth:78},3:{cellWidth:46},4:{cellWidth:70},5:{cellWidth:70,halign:'center'},6:{cellWidth:70,halign:'center'},7:{cellWidth:76,halign:'center'}},
+  secT(doc,36,y+4,'Detalle de usuarios');y+=14;
+  doc.autoTable({
+    startY:y+4,margin:{left:36,right:36,top:44,bottom:44},theme:'grid',rowPageBreak:'avoid',
+    head:[['Usuario','Correo','Rol','Estado','Alta','Incidentes reportados','Reportados abiertos','Atendiendo (abiertos)','Adjuntos subidos','Bitácora']],
+    body:L.map(u=>[
+      u.nombre,u.email,u.rol==='admin'?'Administrador':'Usuario',u.activo?'Activo':'Baja',
+      u.creado?new Date(u.creado).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric'}):'—',
+      String(data.filter(t=>t.creadoPor===u.uid).length),
+      String(data.filter(t=>t.creadoPor===u.uid&&open(t)).length),
+      u.rol==='admin'?String(data.filter(t=>t.asignadoA===u.uid&&open(t)).length):'—',
+      String(data.filter(t=>t.creadoPor===u.uid).reduce((a,t)=>a+((t.adjuntos||[]).length),0)),
+      String(data.filter(t=>t.creadoPor===u.uid).reduce((a,t)=>a+((t.bit||[]).length),0))
+    ].map(pt)),
+    styles:{font:'helvetica',fontSize:8,cellPadding:4,textColor:PC.ink,lineColor:PC.line,lineWidth:.4,valign:'middle',overflow:'linebreak'},
+    headStyles:{fillColor:PC.ac,textColor:255,fontStyle:'bold',fontSize:8},
+    alternateRowStyles:{fillColor:[247,250,251]},
+    columnStyles:{0:{fontStyle:'bold'},2:{cellWidth:72},3:{cellWidth:44},4:{cellWidth:66},5:{cellWidth:62,halign:'center'},6:{cellWidth:62,halign:'center'},7:{cellWidth:66,halign:'center'},8:{cellWidth:52,halign:'center'},9:{cellWidth:44,halign:'center'}},
     didParseCell:d=>{if(d.section!=='body')return;const v=d.cell.raw;
       if(d.column.index===2&&v==='Administrador'){d.cell.styles.textColor=PC.ac;d.cell.styles.fontStyle='bold'}
       if(d.column.index===3){d.cell.styles.fontStyle='bold';d.cell.styles.textColor=v==='Activo'?PC.Baja:PC.Alta}
-      if(L[d.row.index]&&!L[d.row.index].activo&&d.column.index!==3)d.cell.styles.textColor=PC.mut}});
+      if(L[d.row.index]&&!L[d.row.index].activo&&d.column.index!==3)d.cell.styles.textColor=PC.mut}
+  });
   pdfFinish(doc,'usuarios_dermavan_'+hoy()+'.pdf');toast('PDF generado')}
 $('#pdfU').onclick=()=>run($('#pdfU'),async()=>{pdfUsuarios()});
 
