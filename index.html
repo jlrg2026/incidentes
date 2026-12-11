@@ -199,6 +199,21 @@ input[type=file]{padding:.45rem .6rem}
   <p class="errbox" id="crErr" hidden></p>
   <div class="acts"><button class="btn" data-close>Cancelar</button><button class="btn pr" id="cr">Crear incidente</button></div></div></dialog>
 <dialog id="dT"><div class="dlg" id="tb"></div></dialog>
+
+<!-- ============ FILTROS PARA REPORTE PDF ============ -->
+<dialog id="dP"><div class="dlg"><h2>Reporte PDF · filtros</h2>
+  <p class="sub">Elige cualquier combinación de opciones. Al generar, se aplicará también a la vista actual.</p>
+  <label for="p1">Desde</label><input type="date" id="p1">
+  <label for="p2">Hasta</label><input type="date" id="p2">
+  <label for="ps">Sistema</label><select id="ps"></select>
+  <label for="pv">Severidad</label><select id="pv"><option value="">Todas</option><option>Alta</option><option>Media</option><option>Baja</option></select>
+  <label for="pt">Estado</label><select id="pt"><option value="">Todos</option><option>En proceso</option><option>Cerrado</option></select>
+  <div class="adm"><label for="pa">Atención</label><select id="pa"><option value="">Todos</option><option value="none">Sin asignar</option><option value="me">Asignados a mí</option></select></div>
+  <label for="pq">Buscar</label><input id="pq" type="search" placeholder="Folio, texto o persona">
+  <p class="errbox" id="pErr" hidden></p>
+  <div class="acts"><button class="btn" id="pClr" type="button">Limpiar</button><button class="btn" data-close type="button">Cancelar</button><button class="btn pr" id="pGen" type="button">Generar PDF</button></div>
+</div></dialog>
+
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -789,7 +804,40 @@ function pdfControl(){
       if(d.column.index===4&&/^Vencido/.test(v)){d.cell.styles.textColor=PC.Alta;d.cell.styles.fontStyle='bold'}}
   });
   pdfFinish(doc,'reporte_centro_control_'+hoy()+'.pdf');toast('PDF generado')}
-$('#pdf').onclick=()=>run($('#pdf'),async()=>{pdfIncidentes()});
+
+/* ============================================================
+   Botón PDF: abre diálogo de filtros y genera con la combinación
+   ============================================================ */
+$('#pdf').onclick=()=>{
+  $('#p1').value=$('#d1').value;
+  $('#p2').value=$('#d2').value;
+  $('#ps').innerHTML=$('#fsis').innerHTML;
+  $('#ps').value=$('#fsis').value;
+  $('#pv').value=$('#fsev').value;
+  $('#pt').value=$('#fst').value;
+  if(isA())$('#pa').value=$('#fas').value;
+  $('#pq').value=$('#q').value;
+  $('#pErr').hidden=true;$('#pErr').textContent='';
+  $('#dP').showModal();
+};
+$('#pClr').onclick=()=>{
+  ['p1','p2','ps','pv','pt','pa','pq'].forEach(id=>$('#'+id).value='');
+  $('#pErr').hidden=true;$('#pErr').textContent='';
+};
+$('#pGen').onclick=()=>{
+  const a=$('#p1').value,b=$('#p2').value;
+  if(a&&b&&a>b){$('#pErr').textContent='⚠ La fecha «Desde» no puede ser posterior a «Hasta».';$('#pErr').hidden=false;return}
+  $('#d1').value=a;$('#d2').value=b;
+  $('#fsis').value=$('#ps').value;
+  $('#fsev').value=$('#pv').value;
+  $('#fst').value=$('#pt').value;
+  if(isA())$('#fas').value=$('#pa').value;
+  $('#q').value=$('#pq').value;
+  $('#dP').close();
+  render();
+  run($('#pdf'),async()=>{pdfIncidentes()});
+};
+
 $('#pdfC').onclick=()=>run($('#pdfC'),async()=>{pdfControl()});
 
 /* ============================================================
